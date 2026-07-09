@@ -8,56 +8,85 @@ class ImportController {
 
     async importCSV(req, res) {
 
+        const startTime = Date.now();
+
         let uploadedFile = null;
 
         try {
 
             if (!req.file) {
+
                 return res.status(400).json({
                     success: false,
                     message: "CSV file is required."
                 });
+
             }
 
             uploadedFile = req.file.path;
+
+            console.log("📂 CSV Upload Received");
 
             // Parse CSV
             const records = await csvService.parseCSV(uploadedFile);
 
             if (!records.length) {
+
                 return res.status(400).json({
                     success: false,
                     message: "CSV file is empty."
                 });
+
             }
 
+            console.log(`📄 Parsed ${records.length} records`);
+
             // Split into batches
-            const batches = batchProcessorService.split(records);
+            const batches = batchProcessorService.split(
+                records
+            );
 
-            let extractedRecords = [];
+            console.log(`📦 Created ${batches.length} batch(es)`);
 
-            // Process each batch
-            for (const batch of batches) {
+            const extractedRecords = [];
 
-                const result = await aiService.generateCRMRecords(batch);
+            for (const [index, batch] of batches.entries()) {
+
+                console.log(
+                    `🤖 Processing Batch ${index + 1}/${batches.length}`
+                );
+
+                const result =
+                    await aiService.generateCRMRecords(batch);
 
                 extractedRecords.push(...result);
 
             }
 
-            // Delete uploaded file
-            await fs.unlink(uploadedFile);
+            const processingTime =
+                Date.now() - startTime;
 
             return res.status(200).json({
 
                 success: true,
 
-                totalRecords: records.length,
+                message: "CSV processed successfully.",
 
-                processedRecords: extractedRecords.length,
+                meta: {
 
-                skippedRecords:
-                    records.length - extractedRecords.length,
+                    totalRecords: records.length,
+
+                    processedRecords: extractedRecords.length,
+
+                    skippedRecords:
+                        records.length -
+                        extractedRecords.length,
+
+                    totalBatches: batches.length,
+
+                    processingTime: `${processingTime} ms`
+
+                },
 
                 data: extractedRecords
 
@@ -65,22 +94,38 @@ class ImportController {
 
         } catch (error) {
 
-            console.error(error);
-
-            // Delete uploaded file even if processing fails
-            if (uploadedFile) {
-                try {
-                    await fs.unlink(uploadedFile);
-                } catch (_) {}
-            }
+            console.error("Import Error:", error);
 
             return res.status(500).json({
 
                 success: false,
 
-                message: error.message || "Internal Server Error"
+                message:
+                    error.message ||
+                    "Internal Server Error"
 
             });
+
+        } finally {
+
+            if (uploadedFile) {
+
+                try {
+
+                    await fs.unlink(uploadedFile);
+
+                    console.log("🗑 Uploaded CSV deleted.");
+
+                } catch (error) {
+
+                    console.error(
+                        "Failed to delete uploaded file:",
+                        error.message
+                    );
+
+                }
+
+            }
 
         }
 
