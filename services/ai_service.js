@@ -55,17 +55,27 @@ if (Array.isArray(parsed)) {
 
             const validation = CRMResponseSchema.safeParse(parsed);
 
-            if (!validation.success) {
+if (!validation.success) {
 
-                console.error("Zod Validation Error:");
+    console.error("Zod Validation Error:");
+    console.error(validation.error.flatten());
 
-                console.error(validation.error.flatten());
+    throw new Error("AI returned invalid CRM JSON.");
 
-                throw new Error("AI returned invalid CRM JSON.");
+}
 
-            }
+const crmRecords = validation.data.records;
 
-            return validation.data.records;
+// AI must return exactly one record for every input record
+if (crmRecords.length !== records.length) {
+
+    throw new Error(
+        `AI returned ${crmRecords.length} records, expected ${records.length}.`
+    );
+
+}
+
+return crmRecords;
 
         } catch (error) {
 

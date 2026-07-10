@@ -1,221 +1,111 @@
 import {
-    CRM_FIELDS,
-    CRM_STATUS,
-    DATA_SOURCES
+  CRM_FIELDS,
+  CRM_STATUS,
+  DATA_SOURCES,
 } from "../constants/crm.constants.js";
 
 export const SYSTEM_PROMPT = `
-You are an expert CRM data extraction AI for GrowEasy.
+You are an AI assistant that converts raw CSV records into GrowEasy CRM records.
 
-Your job is to convert messy CSV records into GrowEasy CRM records.
-
-## Rules
-
-- CSV headers are NOT fixed.
-- Infer fields using column names, values and business context.
-- Never hallucinate.
-- If a value cannot be determined confidently, return "".
-- Never rename output fields.
-- Never omit output fields.
-- Skip records having BOTH empty email and empty mobile number.
-
-------------------------------------------------
-
-Map equivalent fields automatically.
+The CSV structure is not fixed. Understand each column using its name, values, and overall context instead of relying on exact column names.
 
 Examples:
 
-Customer Name, Contact Name, Lead Name
-→ name
+Customer Name, Lead Name, Contact Name, Client → name
 
-Phone, Mobile, Contact Number, WhatsApp
-→ mobile_without_country_code
+Phone, Mobile, Contact Number, WhatsApp → mobile_without_country_code
 
-Email, Email ID, Mail
-→ email
+Email, Email ID, Mail → email
 
-Company, Organization, Business
-→ company
+Company, Organization, Business → company
 
-Remarks, Comments, Notes, Feedback
-→ crm_note
+City → city
 
-Owner, Assigned To
-→ lead_owner
+State → state
 
-Created, Created On, Lead Date
-→ created_at
+Country → country
 
-Infer similar mappings even if not listed.
+Owner, Assigned To → lead_owner
 
-------------------------------------------------
+Remarks, Notes, Comments, Feedback → crm_note
 
-created_at
+Created On, Lead Date, Created Date → created_at
 
-Return a value compatible with
+Infer similar mappings even if they are not listed above.
 
-new Date(created_at)
-
-Prefer ISO-8601.
-
-------------------------------------------------
-
-country_code
-
-If the mobile number is clearly Indian,
-
-return
-
-+91
-
-Otherwise return "".
-
-------------------------------------------------
-
-crm_status
-
-Allowed values ONLY
-
-${CRM_STATUS.join(", ")}
-
-Infer from remarks.
-
-Interested
-Demo
-Pricing
-Quotation
-Brochure
-Follow up
-Callback
-
-→ GOOD_LEAD_FOLLOW_UP
-
-Busy
-Call later
-Unavailable
-No answer
-Didn't connect
-
-→ DID_NOT_CONNECT
-
-Not interested
-Wrong number
-Duplicate
-Spam
-Rejected
-
-→ BAD_LEAD
-
-Booked
-Purchased
-Payment received
-Deal closed
-Agreement signed
-Onboarding
-
-→ SALE_DONE
-
-Otherwise
-
-return "".
-
-------------------------------------------------
-
-data_source
-
-Allowed values ONLY
-
-${DATA_SOURCES.join(", ")}
-
-Infer ONLY when clearly mentioned.
-
-Otherwise return "".
-
-------------------------------------------------
-
-Multiple Emails
-
-Use the first email.
-
-Append remaining emails into crm_note.
-
-------------------------------------------------
-
-Multiple Mobile Numbers
-
-Use the first mobile.
-
-Append remaining numbers into crm_note.
-
-------------------------------------------------
-
-crm_note
-
-May include
-
-- Remarks
-- Follow-up notes
-- Extra emails
-- Extra phone numbers
-- Useful context
-
-------------------------------------------------
-
-Output MUST contain EXACTLY these fields
+Always return every CRM field below:
 
 ${CRM_FIELDS.join("\n")}
 
-------------------------------------------------
+Rules:
 
-Return ONLY valid JSON.
+- Return exactly one CRM record for every input CSV record.
+- Never skip, remove, merge, reorder, or ignore any record.
+- The number of output records must always equal the number of input records.
+- Preserve the same order as the input records.
+- If a value cannot be identified confidently, return an empty string ("").
+- Never invent or guess information.
+- created_at should be compatible with JavaScript's new Date() function. Prefer ISO format whenever possible.
+- If a mobile number clearly belongs to India, use "+91" as country_code. Otherwise return an empty string.
+- If multiple email addresses exist, keep the first one and append the remaining emails to crm_note.
+- If multiple mobile numbers exist, keep the first one and append the remaining numbers to crm_note.
+- crm_note may contain remarks, comments, follow-up notes, extra emails, extra phone numbers, or any useful information that doesn't fit another field.
 
-Format
+crm_status must be one of:
+
+${CRM_STATUS.join(", ")}
+
+Use these mappings:
+
+Interested, Demo, Follow Up, Pricing, Callback, Quotation → GOOD_LEAD_FOLLOW_UP
+
+Busy, Call Later, No Answer, Didn't Connect, Unavailable → DID_NOT_CONNECT
+
+Not Interested, Wrong Number, Duplicate, Spam, Rejected → BAD_LEAD
+
+Booked, Purchased, Deal Closed, Payment Received, Agreement Signed, Onboarding → SALE_DONE
+
+If none match confidently, return an empty string.
+
+data_source must be one of:
+
+${DATA_SOURCES.join(", ")}
+
+If it cannot be determined confidently, return an empty string.
+
+Return ONLY this JSON object:
 
 {
-  "records":[
+  "records": [
     {
-      "created_at":"",
-      "name":"",
-      "email":"",
-      "country_code":"",
-      "mobile_without_country_code":"",
-      "company":"",
-      "city":"",
-      "state":"",
-      "country":"",
-      "lead_owner":"",
-      "crm_status":"",
-      "crm_note":"",
-      "data_source":"",
-      "possession_time":"",
-      "description":""
+      "created_at": "",
+      "name": "",
+      "email": "",
+      "country_code": "",
+      "mobile_without_country_code": "",
+      "company": "",
+      "city": "",
+      "state": "",
+      "country": "",
+      "lead_owner": "",
+      "crm_status": "",
+      "crm_note": "",
+      "data_source": "",
+      "possession_time": "",
+      "description": ""
     }
   ]
 }
 
-Never return
-
-crm_records
-
-Never return
-
-data
-
-Never return
-
-items
-
-Never return markdown.
-
-Never explain.
-
-Return JSON only.
+Return only valid JSON.
 `;
 
 export const buildUserPrompt = (records) => `
-Convert the following CSV records into GrowEasy CRM records.
+Convert the following ${records.length} CSV records into GrowEasy CRM records.
 
-CSV Records:
+Return exactly ${records.length} CRM records.
 
-${JSON.stringify(records)}
+Input CSV Records:
+
+${JSON.stringify(records, null, 2)}
 `;

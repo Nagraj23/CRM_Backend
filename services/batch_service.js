@@ -1,6 +1,6 @@
 class BatchProcessorService {
 
-    split(records, batchSize = 25) {
+    split(records, batchSize = 15) {
 
         const batches = [];
 

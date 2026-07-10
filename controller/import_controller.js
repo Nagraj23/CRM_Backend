@@ -15,12 +15,10 @@ class ImportController {
         try {
 
             if (!req.file) {
-
                 return res.status(400).json({
                     success: false,
                     message: "CSV file is required."
                 });
-
             }
 
             uploadedFile = req.file.path;
@@ -28,23 +26,23 @@ class ImportController {
             console.log("📂 CSV Upload Received");
 
             // Parse CSV
-            const records = await csvService.parseCSV(uploadedFile);
+            const {
+                validRecords,
+                skippedRecords
+            } = await csvService.parseCSV(uploadedFile);
 
-            if (!records.length) {
-
+            if (!validRecords.length) {
                 return res.status(400).json({
                     success: false,
-                    message: "CSV file is empty."
+                    message: "No valid records found in CSV."
                 });
-
             }
 
-            console.log(`📄 Parsed ${records.length} records`);
+            console.log(`📄 Parsed ${validRecords.length} valid records`);
+            console.log(`⏭ Skipped ${skippedRecords.length} invalid records`);
 
             // Split into batches
-            const batches = batchProcessorService.split(
-                records
-            );
+            const batches = batchProcessorService.split(validRecords);
 
             console.log(`📦 Created ${batches.length} batch(es)`);
 
@@ -63,8 +61,7 @@ class ImportController {
 
             }
 
-            const processingTime =
-                Date.now() - startTime;
+            const processingTime = Date.now() - startTime;
 
             return res.status(200).json({
 
@@ -74,21 +71,26 @@ class ImportController {
 
                 meta: {
 
-                    totalRecords: records.length,
+                    totalRecords:
+                        validRecords.length + skippedRecords.length,
 
-                    processedRecords: extractedRecords.length,
-
-                    skippedRecords:
-                        records.length -
+                    processedRecords:
                         extractedRecords.length,
 
-                    totalBatches: batches.length,
+                    skippedRecords:
+                        skippedRecords.length,
 
-                    processingTime: `${processingTime} ms`
+                    totalBatches:
+                        batches.length,
+
+                    processingTime:
+                        `${processingTime} ms`
 
                 },
 
-                data: extractedRecords
+                data: extractedRecords,
+
+                skipped: skippedRecords
 
             });
 
